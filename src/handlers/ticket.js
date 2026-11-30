@@ -9,7 +9,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const db = require('../db');
-
+console.log('✅ النسخة الجديدة من التكت اشتغلت:', __filename);
 const EPH = MessageFlags.Ephemeral;
 const COLOR = 0x5865f2;
 const CALL_DELAY = 5 * 60 * 1000; // 5 دقايق قبل تنبيه الإدارة
