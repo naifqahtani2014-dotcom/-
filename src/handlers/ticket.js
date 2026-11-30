@@ -56,8 +56,7 @@ async function handleCommand(i) {
 
   // ---- أوامر الإعدادات ----
   if (sub === 'staff-add' || sub === 'staff-remove') {
-    if (!isGuildOwner(i)) return fail(i, 'هذا الأمر لأونر السيرفر فقط.');
-    const role = i.options.getRole('role');
+if (!isAdmin(i)) return fail(i, 'هذا الأمر لأصحاب صلاحية Administrator فقط.');    const role = i.options.getRole('role');
     if (sub === 'staff-add') {
       if (role.id === i.guildId) return fail(i, 'ما تقدر تضيف @everyone.');
       if (g.staffRoles.includes(role.id)) return fail(i, 'الرتبة مضافة من قبل.');
