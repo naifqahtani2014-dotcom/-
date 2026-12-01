@@ -36,6 +36,11 @@ client.on(Events.InteractionCreate, async (i) => {
   try {
     if (!i.inGuild()) return;
 
+    if (i.isAutocomplete()) {
+      if (i.commandName === 'ticket') return await ticket.handleAutocomplete(i);
+      return;
+    }
+
     if (i.isChatInputCommand()) {
       switch (i.commandName) {
         case 'ticket':
@@ -56,6 +61,7 @@ client.on(Events.InteractionCreate, async (i) => {
     }
   } catch (e) {
     console.error(e);
+    if (i.isAutocomplete()) return;
     const msg = { content: '❌ صار خطأ غير متوقع.', flags: MessageFlags.Ephemeral };
     if (i.deferred || i.replied) i.followUp(msg).catch(() => {});
     else i.reply(msg).catch(() => {});
