@@ -21,13 +21,13 @@ const ticket = new SlashCommandBuilder()
   .addSubcommand((s) =>
     s
       .setName('staff-add')
-      .setDescription('إضافة رتبة تحق لها استلام التذاكر (الأونر فقط)')
+      .setDescription('إضافة رتبة تحق لها استلام التذاكر (إدارة)')
       .addRoleOption((o) => o.setName('role').setDescription('الرتبة').setRequired(true))
   )
   .addSubcommand((s) =>
     s
       .setName('staff-remove')
-      .setDescription('إزالة رتبة من رتب الاستلام (الأونر فقط)')
+      .setDescription('إزالة رتبة من رتب الاستلام (إدارة)')
       .addRoleOption((o) => o.setName('role').setDescription('الرتبة').setRequired(true))
   )
   .addSubcommand((s) => s.setName('staff-list').setDescription('عرض رتب الإدارة المسموح لها بالاستلام'))
@@ -49,7 +49,21 @@ const ticket = new SlashCommandBuilder()
   )
   .addSubcommand((s) => s.setName('claim').setDescription('استلام التذكرة الحالية (للإدارة)'))
   .addSubcommand((s) => s.setName('call').setDescription('استدعاء إداري (ينبّه الإدارة بالخاص إذا ما رد أحد خلال 5 دقائق)'))
-  .addSubcommand((s) => s.setName('close').setDescription('إغلاق التذكرة الحالية'));
+  .addSubcommand((s) => s.setName('close').setDescription('إغلاق التذكرة الحالية'))
+  .addSubcommand((s) =>
+    s
+      .setName('type-add')
+      .setDescription('إضافة خيار لفتح التذاكر (إدارة)')
+      .addStringOption((o) => o.setName('name').setDescription('اسم الخيار').setMaxLength(80).setRequired(true))
+      .addStringOption((o) => o.setName('emoji').setDescription('الإيموجي').setRequired(true))
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('type-remove')
+      .setDescription('حذف خيار من خيارات التذاكر (إدارة)')
+      .addStringOption((o) => o.setName('name').setDescription('اسم الخيار').setRequired(true))
+  )
+  .addSubcommand((s) => s.setName('type-list').setDescription('عرض خيارات التذاكر (إدارة)'));
 
 const pointsConfig = new SlashCommandBuilder()
   .setName('points-config')
