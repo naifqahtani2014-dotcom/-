@@ -9,7 +9,7 @@ const {
   MessageFlags,
 } = require('discord.js');
 const db = require('../db');
-console.log('✅ النسخة الجديدة من التكت اشتغلت:', __filename);
+
 const EPH = MessageFlags.Ephemeral;
 const COLOR = 0x5865f2;
 const CALL_DELAY = 5 * 60 * 1000; // 5 دقايق قبل تنبيه الإدارة
@@ -31,6 +31,93 @@ function buttons(claimed) {
     new ButtonBuilder().setCustomId('ticket:call').setLabel('استدعاء إداري').setEmoji('🔔').setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId('ticket:close').setLabel('إغلاق').setEmoji('🔒').setStyle(ButtonStyle.Danger)
   );
+}
+
+/* ===================== خيارات التذاكر ===================== */
+
+const UNICODE_EMOJI =
+  /^(\p{RI}\p{RI}|[0-9#*]️?⃣|\p{Extended_Pictographic}(️|\p{Emoji_Modifier})?(‍\p{Extended_Pictographic}(️|\p{Emoji_Modifier})?)*)$/u;
+const CUSTOM_EMOJI = /^<a?:\w+:(\d+)>$/;
+
+function typeMenu(client, types) {
+  const options = types.map((t) => {
+    const custom = t.emoji.match(CUSTOM_EMOJI);
+    // الإيموجي العادي يظهر بعد الاسم، وإيموجي السيرفر ما يظهر إلا بخانته الخاصة
+    if (!custom) return { label: `${t.name} ${t.emoji}`, value: t.name };
+    const option = { label: t.name, value: t.name };
+    if (client.emojis.cache.has(custom[1])) option.emoji = { id: custom[1] };
+    return option;
+  });
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder().setCustomId('ticket:type').setPlaceholder('اختر نوع التذكرة').addOptions(options)
+  );
+}
+
+function typeCommand(i, g, sub) {
+  g.types = g.types || [];
+
+  if (sub === 'type-list') {
+    const list =
+      g.types
+        .map((t) => {
+          const roles = (t.roles || []).map((r) => `<@&${r}>`).join(' ') || 'كل رتب الإدارة';
+          return `• ${t.name} ${t.emoji} ← ${roles}`;
+        })
+        .join('\n') || 'ما فيه خيارات للحين.';
+    return i.reply({ content: `**خيارات التذاكر:**\n${list}`, flags: EPH, allowedMentions: { parse: [] } });
+  }
+
+  const name = i.options.getString('name').trim();
+  if (!name) return fail(i, 'اكتب اسم الخيار.');
+  const exists = g.types.some((t) => t.name === name);
+
+  if (sub === 'type-role-add' || sub === 'type-role-remove') {
+    const type = g.types.find((t) => t.name === name);
+    if (!type) return fail(i, 'ما فيه خيار بهذا الاسم. (/ticket type-list)');
+    const role = i.options.getRole('role');
+    type.roles = type.roles || [];
+    if (sub === 'type-role-add') {
+      if (!g.staffRoles.includes(role.id)) return fail(i, 'الرتبة لازم تكون من رتب الإدارة أول. (/ticket staff-add)');
+      if (type.roles.includes(role.id)) return fail(i, 'الرتبة مضافة لهذا الخيار من قبل.');
+      type.roles.push(role.id);
+      db.save();
+      return i.reply({ content: `✅ تذاكر **${type.name}** راح تمنشن <@&${role.id}>.`, flags: EPH, allowedMentions: { parse: [] } });
+    }
+    if (!type.roles.includes(role.id)) return fail(i, 'هذه الرتبة غير مضافة لهذا الخيار.');
+    type.roles = type.roles.filter((r) => r !== role.id);
+    db.save();
+    const left = type.roles.length ? '' : ' (بدون رتب راح يمنشن كل رتب الإدارة)';
+    return i.reply({ content: `✅ تمت إزالة <@&${role.id}> من **${type.name}**${left}.`, flags: EPH, allowedMentions: { parse: [] } });
+  }
+
+  if (sub === 'type-remove') {
+    if (!exists) return fail(i, 'ما فيه خيار بهذا الاسم. (/ticket type-list)');
+    g.types = g.types.filter((t) => t.name !== name);
+    db.save();
+    return i.reply({ content: `✅ تم حذف الخيار: ${name}`, flags: EPH, allowedMentions: { parse: [] } });
+  }
+
+  const emoji = i.options.getString('emoji').trim();
+  const custom = emoji.match(CUSTOM_EMOJI);
+  if (custom ? !i.client.emojis.cache.has(custom[1]) : !UNICODE_EMOJI.test(emoji)) {
+    return fail(i, 'حط إيموجي واحد صحيح (عادي، أو من سيرفر فيه البوت).');
+  }
+  if (exists) return fail(i, 'الخيار مضاف من قبل.');
+  if (g.types.length >= 25) return fail(i, 'الحد الأقصى 25 خيار.');
+  g.types.push({ name, emoji });
+  db.save();
+  return i.reply({ content: `✅ تمت إضافة الخيار: ${name} ${emoji}`, flags: EPH, allowedMentions: { parse: [] } });
+}
+
+async function handleAutocomplete(i) {
+  if (!isAdmin(i)) return i.respond([]);
+  const g = db.guild(i.guildId);
+  const q = i.options.getFocused().toLowerCase();
+  const choices = (g.types || [])
+    .filter((t) => t.name.toLowerCase().includes(q))
+    .slice(0, 25)
+    .map((t) => ({ name: t.name, value: t.name }));
+  return i.respond(choices);
 }
 
 /* ===================== الأوامر ===================== */
@@ -56,7 +143,8 @@ async function handleCommand(i) {
 
   // ---- أوامر الإعدادات ----
   if (sub === 'staff-add' || sub === 'staff-remove') {
-if (!isAdmin(i)) return fail(i, 'هذا الأمر لأصحاب صلاحية Administrator فقط.');    const role = i.options.getRole('role');
+if (!isAdmin(i)) return fail(i, 'هذا الأمر لأصحاب صلاحية Administrator فقط.');
+    const role = i.options.getRole('role');
     if (sub === 'staff-add') {
       if (role.id === i.guildId) return fail(i, 'ما تقدر تضيف @everyone.');
       if (g.staffRoles.includes(role.id)) return fail(i, 'الرتبة مضافة من قبل.');
@@ -71,6 +159,8 @@ if (!isAdmin(i)) return fail(i, 'هذا الأمر لأصحاب صلاحية Adm
   }
 
   if (!isAdmin(i) && !isGuildOwner(i)) return fail(i, 'هذا الأمر لأصحاب صلاحية Administrator فقط.');
+
+  if (sub.startsWith('type-')) return typeCommand(i, g, sub);
 
   if (sub === 'category') {
     const cat = i.options.getChannel('category');
@@ -105,8 +195,10 @@ if (!isAdmin(i)) return fail(i, 'هذا الأمر لأصحاب صلاحية Adm
 
 /* ===================== فتح التذكرة ===================== */
 
-async function openTicket(i) {
-  await i.deferReply({ flags: EPH });
+async function openTicket(i, typeName) {
+  // من القائمة نعدل نفس الرسالة، ومن الزر أو الأمر نرد برسالة خاصة
+  if (typeName) await i.deferUpdate();
+  else await i.deferReply({ flags: EPH });
   const g = db.guild(i.guildId);
 
   if (!g.categoryId) return fail(i, 'لم يتم تحديد الكاتيجوري بعد. (/ticket category)');
@@ -118,7 +210,17 @@ async function openTicket(i) {
   const existing = Object.values(g.tickets).find((t) => t.ownerId === i.user.id);
   if (existing) return fail(i, `عندك تذكرة مفتوحة بالفعل: <#${existing.id}>`);
 
+  const types = g.types || [];
+  if (types.length && !typeName) {
+    return i.editReply({ content: 'وش نوع تذكرتك؟', components: [typeMenu(i.client, types)] });
+  }
+  const type = types.find((t) => t.name === typeName);
+  if (typeName && !type) return fail(i, 'هذا الخيار انحذف، اضغط فتح تذكرة من جديد.');
+
   const staffRoles = g.staffRoles.filter((r) => i.guild.roles.cache.has(r));
+  // المنشن: رتب الخيار إن وجدت، وإلا كل رتب الإدارة. الصلاحية للكل تبقى كما هي
+  const typeRoles = ((type && type.roles) || []).filter((r) => staffRoles.includes(r));
+  const mentionRoles = typeRoles.length ? typeRoles : staffRoles;
   g.counter += 1;
   const number = g.counter;
   db.save();
@@ -158,6 +260,7 @@ async function openTicket(i) {
     .setColor(COLOR)
     .setTitle(`🎫 تذكرة #${number}`)
     .setDescription(
+      (type ? `**نوع التذكرة:** ${type.name} ${type.emoji}\n\n` : '') +
       `أهلاً <@${i.user.id}>، اكتب مشكلتك وسيقوم أحد الإداريين باستلام التذكرة.\n\n` +
         '• **🙋 استلام التذكرة:** للإدارة\n' +
         '• **🔔 استدعاء إداري:** إذا ما رد عليك أحد خلال 5 دقائق ننبّه الإدارة بالخاص\n' +
@@ -166,15 +269,16 @@ async function openTicket(i) {
     .setTimestamp();
 
   const msg = await channel.send({
-    content: `<@${i.user.id}> ${staffRoles.map((r) => `<@&${r}>`).join(' ')}`,
+    content: `<@${i.user.id}> ${mentionRoles.map((r) => `<@&${r}>`).join(' ')}`,
     embeds: [embed],
     components: [buttons(false)],
-    allowedMentions: { users: [i.user.id], roles: staffRoles },
+    allowedMentions: { users: [i.user.id], roles: mentionRoles },
   });
 
   g.tickets[channel.id] = {
     id: channel.id,
     number,
+    type: type ? type.name : null,
     ownerId: i.user.id,
     claimedBy: null,
     status: 'open',
@@ -186,7 +290,7 @@ async function openTicket(i) {
   };
   db.save();
 
-  return i.editReply(`✅ تم فتح تذكرتك: ${channel}`);
+  return i.editReply({ content: `✅ تم فتح تذكرتك: ${channel}`, components: [] });
 }
 
 /* ===================== الاستلام ===================== */
@@ -438,6 +542,12 @@ function onChannelDelete(channel) {
   }
 }
 
+/* ===================== اختيار النوع ===================== */
+
+async function handleType(i) {
+  return openTicket(i, i.values[0]);
+}
+
 /* ===================== الأزرار ===================== */
 
 async function handleButton(i) {
@@ -453,4 +563,4 @@ async function handleButton(i) {
   }
 }
 
-module.exports = { handleCommand, handleButton, handleRating, startScheduler, onChannelDelete };
+module.exports = { handleCommand, handleButton, handleRating, handleType, handleAutocomplete, startScheduler, onChannelDelete };
