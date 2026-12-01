@@ -51,6 +51,8 @@ client.on(Events.InteractionCreate, async (i) => {
       return await ticket.handleButton(i);
     } else if (i.isStringSelectMenu() && i.customId === 'ticket:rate') {
       return await ticket.handleRating(i);
+    } else if (i.isStringSelectMenu() && i.customId === 'ticket:type') {
+      return await ticket.handleType(i);
     }
   } catch (e) {
     console.error(e);
