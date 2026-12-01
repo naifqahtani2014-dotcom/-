@@ -61,7 +61,21 @@ const ticket = new SlashCommandBuilder()
     s
       .setName('type-remove')
       .setDescription('حذف خيار من خيارات التذاكر (إدارة)')
-      .addStringOption((o) => o.setName('name').setDescription('اسم الخيار').setRequired(true))
+      .addStringOption((o) => o.setName('name').setDescription('اسم الخيار').setAutocomplete(true).setRequired(true))
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('type-role-add')
+      .setDescription('رتبة تتمنشن عند فتح تذكرة من هذا الخيار (إدارة)')
+      .addStringOption((o) => o.setName('name').setDescription('اسم الخيار').setAutocomplete(true).setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('الرتبة (لازم تكون من رتب الإدارة)').setRequired(true))
+  )
+  .addSubcommand((s) =>
+    s
+      .setName('type-role-remove')
+      .setDescription('إزالة رتبة من منشن هذا الخيار (إدارة)')
+      .addStringOption((o) => o.setName('name').setDescription('اسم الخيار').setAutocomplete(true).setRequired(true))
+      .addRoleOption((o) => o.setName('role').setDescription('الرتبة').setRequired(true))
   )
   .addSubcommand((s) => s.setName('type-list').setDescription('عرض خيارات التذاكر (إدارة)'));
 
