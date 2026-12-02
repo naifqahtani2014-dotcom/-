@@ -33,11 +33,29 @@ function buttons(claimed) {
   );
 }
 
+/* ===================== اللوحة (تُستخدم من الأمر ومن الداشبورد) ===================== */
+
+function panelPayload() {
+  const embed = new EmbedBuilder()
+    .setColor(COLOR)
+    .setTitle('🎫 الدعم الفني')
+    .setDescription('تحتاج مساعدة؟ اضغط على الزر بالأسفل لفتح تذكرة وسيتواصل معك أحد الإداريين.');
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('ticket:open').setLabel('فتح تذكرة').setEmoji('🎫').setStyle(ButtonStyle.Primary)
+  );
+  return { embeds: [embed], components: [row] };
+}
+
 /* ===================== خيارات التذاكر ===================== */
 
 const UNICODE_EMOJI =
   /^(\p{RI}\p{RI}|[0-9#*]️?⃣|\p{Extended_Pictographic}(️|\p{Emoji_Modifier})?(‍\p{Extended_Pictographic}(️|\p{Emoji_Modifier})?)*)$/u;
 const CUSTOM_EMOJI = /^<a?:\w+:(\d+)>$/;
+
+function isValidEmoji(client, emoji) {
+  const custom = emoji.match(CUSTOM_EMOJI);
+  return custom ? client.emojis.cache.has(custom[1]) : UNICODE_EMOJI.test(emoji);
+}
 
 function typeMenu(client, types) {
   const options = types.map((t) => {
@@ -181,14 +199,7 @@ if (!isAdmin(i)) return fail(i, 'هذا الأمر لأصحاب صلاحية Adm
     return i.reply(`✅ أمر /points سيعمل في ${ch} فقط.`);
   }
   if (sub === 'panel') {
-    const embed = new EmbedBuilder()
-      .setColor(COLOR)
-      .setTitle('🎫 الدعم الفني')
-      .setDescription('تحتاج مساعدة؟ اضغط على الزر بالأسفل لفتح تذكرة وسيتواصل معك أحد الإداريين.');
-    const row = new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId('ticket:open').setLabel('فتح تذكرة').setEmoji('🎫').setStyle(ButtonStyle.Primary)
-    );
-    await i.channel.send({ embeds: [embed], components: [row] });
+    await i.channel.send(panelPayload());
     return i.reply({ content: '✅ تم إرسال اللوحة.', flags: EPH });
   }
 }
@@ -563,4 +574,4 @@ async function handleButton(i) {
   }
 }
 
-module.exports = { handleCommand, handleButton, handleRating, handleType, handleAutocomplete, startScheduler, onChannelDelete };
+module.exports = { handleCommand, handleButton, handleRating, handleType, handleAutocomplete, panelPayload, isValidEmoji, startScheduler, onChannelDelete };
