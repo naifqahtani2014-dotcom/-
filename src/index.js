@@ -28,6 +28,11 @@ client.once(Events.ClientReady, async (c) => {
     console.error('فشل تسجيل الأوامر:', e);
   }
   ticket.startScheduler(client);
+  try {
+    require('./web/server').start(client);
+  } catch (e) {
+    console.error('تعذر تشغيل الداشبورد:', e);
+  }
 });
 
 client.on(Events.ChannelDelete, ticket.onChannelDelete);
