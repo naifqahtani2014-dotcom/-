@@ -9,6 +9,8 @@ if (!process.env.TOKEN) {
   process.exit(1);
 }
 
+console.log('📦 نسخة الكود: dashboard-v2');
+
 const client = new Client({
   // GuildMembers = Privileged Intent، لازم تفعله من Developer Portal (يستخدم لإرسال تنبيهات الاستدعاء بالخاص)
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers],
@@ -29,9 +31,9 @@ client.once(Events.ClientReady, async (c) => {
   }
   ticket.startScheduler(client);
   try {
-    require('./web/server').start(client);
+    require('./dashboard').start(client);
   } catch (e) {
-    console.error('تعذر تشغيل الداشبورد:', e);
+    console.error('❌ تعذر تشغيل الداشبورد. تأكد إن الملف src/dashboard.js موجود:', e.message);
   }
 });
 
